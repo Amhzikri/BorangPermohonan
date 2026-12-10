@@ -1,125 +1,119 @@
 <?php
 session_start();
 
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: index.php");
-    exit;
-}
+// Ambil data yang dihantar dari borang
+$nama       = trim($_POST["nama_penuh"] ?? "");
+$no_kp      = trim($_POST["no_kp"] ?? "");
+$emel       = trim($_POST["emel"] ?? "");
+$jawatan    = trim($_POST["jawatan_dipohon"] ?? "");
+$gaji       = trim($_POST["gaji_dipohon"] ?? "");
+$tarikh     = trim($_POST["tarikh_mula_kerja"] ?? "");
+$pengalaman = trim($_POST["pengalaman_ringkas"] ?? "");
 
-$nama              = trim($_POST["nama_penuh"] ?? "");
-$no_kp             = trim($_POST["no_kp"] ?? "");
-$emel              = trim($_POST["emel"] ?? "");
-$jawatan           = trim($_POST["jawatan_dipohon"] ?? "");
-$gaji_dipohon      = trim($_POST["gaji_dipohon"] ?? "");
-$tarikh_mula_kerja = trim($_POST["tarikh_mula_kerja"] ?? "");
-$pengalaman        = trim($_POST["pengalaman_ringkas"] ?? "");
-
-$errors = [];
-
-if ($nama === "") {
-    $errors["nama_penuh"] = "Sila isi nama penuh.";
-}
-
-if ($no_kp === "") {
-    $errors["no_kp"] = "Sila isi nombor kad pengenalan.";
-} elseif (!ctype_digit($no_kp)) {
-    $errors["no_kp"] = "Nombor kad pengenalan mestilah angka semata-mata.";
-} elseif (strlen($no_kp) !== 12) {
-    $errors["no_kp"] = "Nombor kad pengenalan mestilah 12 digit.";
-}
-
-if ($emel === "" || !filter_var($emel, FILTER_VALIDATE_EMAIL)) {
-    $errors["emel"] = "E-mel anda tidak lengkap.";
-}
-
-if ($jawatan === "") {
-    $errors["jawatan_dipohon"] = "Sila isi jawatan yang dipohon.";
-}
-
-if ($gaji_dipohon === "") {
-    $errors["gaji_dipohon"] = "Sila isi gaji dipohon.";
-} elseif (!is_numeric($gaji_dipohon) || (float)$gaji_dipohon <= 0) {
-    $errors["gaji_dipohon"] = "Gaji dipohon mestilah angka yang sah dan lebih besar daripada 0.";
-}
-
-if ($tarikh_mula_kerja === "") {
-    $errors["tarikh_mula_kerja"] = "Sila pilih tarikh mula kerja.";
-} else {
-    $dt = DateTime::createFromFormat("Y-m-d", $tarikh_mula_kerja);
-    if (!$dt || $dt->format("Y-m-d") !== $tarikh_mula_kerja) {
-        $errors["tarikh_mula_kerja"] = "Format tarikh mula kerja tidak sah.";
-    }
-}
-
-if ($pengalaman === "") {
-    $errors["pengalaman_ringkas"] = "Sila isi pengalaman atau kemahiran ringkas.";
-}
-
-$_SESSION["old_input"] = [
+// Simpan balik input lama supaya kalau ada ralat, user tak perlu taip semula
+$_SESSION["data_lama"] = [
     "nama_penuh"         => $nama,
     "no_kp"              => $no_kp,
     "emel"               => $emel,
     "jawatan_dipohon"    => $jawatan,
-    "gaji_dipohon"       => $gaji_dipohon,
-    "tarikh_mula_kerja"  => $tarikh_mula_kerja,
+    "gaji_dipohon"       => $gaji,
+    "tarikh_mula_kerja"  => $tarikh,
     "pengalaman_ringkas" => $pengalaman,
 ];
 
-if (!empty($errors)) {
-    $_SESSION["errors"] = $errors;
+// Semak ralat satu per satu
+$ralat = [];
+
+if ($nama == "") {
+    $ralat["nama_penuh"] = "Sila isi nama penuh.";
+}
+
+if ($no_kp == "") {
+    $ralat["no_kp"] = "Sila isi nombor kad pengenalan.";
+} elseif (!is_numeric($no_kp)) {
+    $ralat["no_kp"] = "Nombor kad pengenalan mestilah angka semata-mata.";
+} elseif (strlen($no_kp) != 12) {
+    $ralat["no_kp"] = "Nombor kad pengenalan mestilah 12 digit.";
+}
+
+if ($emel == "" || strpos($emel, "@") === false || strpos($emel, ".") === false) {
+    $ralat["emel"] = "E-mel anda tidak lengkap.";
+}
+
+if ($jawatan == "") {
+    $ralat["jawatan_dipohon"] = "Sila isi jawatan yang dipohon.";
+}
+
+if ($gaji == "") {
+    $ralat["gaji_dipohon"] = "Sila isi gaji dipohon.";
+} elseif (!is_numeric($gaji)) {
+    $ralat["gaji_dipohon"] = "Gaji dipohon mestilah angka.";
+}
+
+if ($tarikh == "") {
+    $ralat["tarikh_mula_kerja"] = "Sila pilih tarikh mula kerja.";
+}
+
+if ($pengalaman == "") {
+    $ralat["pengalaman_ringkas"] = "Sila isi pengalaman atau kemahiran ringkas.";
+}
+
+// Kalau ada ralat, simpan mesej ralat dan balik ke index.php
+if (count($ralat) > 0) {
+    $_SESSION["ralat"] = $ralat;
     header("Location: index.php");
     exit;
 }
 
-unset($_SESSION["errors"]);
+// Padam ralat lama jika semua input sudah betul
+unset($_SESSION["ralat"]);
 
-$gaji_bersih = number_format((float)$gaji_dipohon, 2, ".", "");
-
+// Susun data yang sah
 $data = [
     "nama_penuh"         => $nama,
     "no_kp"              => $no_kp,
     "emel"               => $emel,
     "jawatan_dipohon"    => $jawatan,
-    "gaji_dipohon"       => $gaji_bersih,
-    "tarikh_mula_kerja"  => $tarikh_mula_kerja,
+    "gaji_dipohon"       => $gaji,
+    "tarikh_mula_kerja"  => $tarikh,
     "pengalaman_ringkas" => $pengalaman,
 ];
 
-// 1. Simpan ke Session
-$_SESSION["permohonan_data"] = $data;
+// 1. Simpan dalam Session
+$_SESSION["data_borang"] = $data;
 
-// 2. Simpan ke Cookies (tamat dalam 120 saat / 2 minit untuk ujian)
-$expiry = time() + 120;
-setcookie("permohonan_data", json_encode($data), $expiry, "/");
+// 2. Simpan dalam Cookies (tamat selepas 120 saat / 2 minit)
+setcookie("data_borang", json_encode($data), time() + 120, "/");
 
-// 3. Simpan ke MySQL (hanya 1 rekod: id = 1)
-$mysqli = new mysqli("localhost", "root", "", "borang_fasa1");
-if ($mysqli->connect_error) {
-    die("Sambungan pangkalan data gagal.");
+// 3. Simpan dalam MySQL (hanya 1 rekod: id = 1)
+$conn = mysqli_connect("localhost", "root", "", "borang_fasa1");
+if (!$conn) {
+    die("Gagal sambung ke database.");
 }
 
-$stmtCheck = $mysqli->prepare("SELECT id FROM permohonan WHERE id = 1");
-$stmtCheck->execute();
-$stmtCheck->store_result();
+$sql_cek = "SELECT id FROM permohonan WHERE id = 1";
+$hasil_cek = mysqli_query($conn, $sql_cek);
 
-if ($stmtCheck->num_rows === 0) {
-    $stmt = $mysqli->prepare(
-        "INSERT INTO permohonan (id, nama_penuh, no_kp, emel, jawatan_dipohon, gaji_dipohon, tarikh_mula_kerja, pengalaman_ringkas) VALUES (1, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    $stmt->bind_param("ssssdss", $nama, $no_kp, $emel, $jawatan, $gaji_bersih, $tarikh_mula_kerja, $pengalaman);
-    $stmt->execute();
-    $stmt->close();
+if (mysqli_num_rows($hasil_cek) == 0) {
+    $sql_simpan = "INSERT INTO permohonan
+        (id, nama_penuh, no_kp, emel, jawatan_dipohon, gaji_dipohon, tarikh_mula_kerja, pengalaman_ringkas)
+        VALUES
+        (1, '$nama', '$no_kp', '$emel', '$jawatan', '$gaji', '$tarikh', '$pengalaman')";
+    mysqli_query($conn, $sql_simpan);
 } else {
-    $stmt = $mysqli->prepare(
-        "UPDATE permohonan SET nama_penuh = ?, no_kp = ?, emel = ?, jawatan_dipohon = ?, gaji_dipohon = ?, tarikh_mula_kerja = ?, pengalaman_ringkas = ? WHERE id = 1"
-    );
-    $stmt->bind_param("ssssdss", $nama, $no_kp, $emel, $jawatan, $gaji_bersih, $tarikh_mula_kerja, $pengalaman);
-    $stmt->execute();
-    $stmt->close();
+    $sql_kemaskini = "UPDATE permohonan SET
+        nama_penuh = '$nama',
+        no_kp = '$no_kp',
+        emel = '$emel',
+        jawatan_dipohon = '$jawatan',
+        gaji_dipohon = '$gaji',
+        tarikh_mula_kerja = '$tarikh',
+        pengalaman_ringkas = '$pengalaman'
+        WHERE id = 1";
+    mysqli_query($conn, $sql_kemaskini);
 }
 
-$stmtCheck->close();
-$mysqli->close();
+mysqli_close($conn);
 
 $_SESSION["sumber_aktif"] = "session";
 header("Location: index.php");
