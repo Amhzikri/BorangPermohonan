@@ -54,4 +54,4 @@ if (count($ralat) > 0 && isset($_SESSION["data_lama"])) {
     }
 }
 
-require 'permohonan.view.php';
+require 'borang.view.php';
